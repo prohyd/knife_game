@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Game } from "./core";
 import { themes, skins, chapterSize } from "./content";
-import { createTracker } from "./analytics";
+import { createTracker, disabled, type Analytics } from "./analytics";
+import { enableMetrika, onGameSite } from "./metrika";
 import { attach } from "./session";
 import {
   key,
@@ -24,8 +25,36 @@ function load() {
     return defaults;
   }
 }
-function App() {
-  const [game] = useState(() => new Game(createTracker()));
+function Start() {
+  const [adapter, setAdapter] = useState<Analytics | null>(
+    onGameSite ? null : disabled,
+  );
+  if (adapter) return <App adapter={adapter} />;
+  return (
+    <main className="consent">
+      <section>
+        <h1>Поможешь улучшить игру?</h1>
+        <p>
+          С твоего разрешения Яндекс Метрика соберёт данные о визите,
+          устройстве, бросках, счёте и времени игры. Так мы узнаем, где игрокам
+          сложно.
+        </p>
+        <p>
+          Выбор действует до перезагрузки страницы. Все режимы доступны и без
+          статистики.
+        </p>
+        <button onClick={() => setAdapter(enableMetrika())}>
+          Разрешить статистику
+        </button>
+        <button onClick={() => setAdapter(disabled)}>
+          Играть без статистики
+        </button>
+      </section>
+    </main>
+  );
+}
+function App({ adapter }: { adapter: Analytics }) {
+  const [game] = useState(() => new Game(createTracker(adapter)));
   const canvas = useRef<HTMLCanvasElement>(null);
   const [save, setSave] = useState(load);
   const profile = useRef(save);
@@ -342,4 +371,4 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<Start />);

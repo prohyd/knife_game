@@ -56,7 +56,7 @@ export class Game {
     return bosses[this.chapter];
   }
   get secondHalf() {
-    return this.hits >= Math.ceil(this.level.throws / 2);
+    return this.hits >= this.level.phaseAt;
   }
   get multiplier() {
     return Math.min(4, 1 + Math.floor(this.combo / 3));
@@ -215,7 +215,7 @@ export class Game {
     }
     if (
       ((this.boss && this.chapter === 0) || this.level.motion === "eclipse") &&
-      this.hits === Math.ceil(this.level.throws / 2)
+      this.hits === this.level.phaseAt
     )
       this.nextChange = Math.min(this.nextChange, this.time + warningTime);
     if (!this.left) {

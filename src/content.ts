@@ -35,8 +35,9 @@ function stage(
   arc: number,
   center: number,
   motion: Motion = "steady",
+  phaseAt = Math.ceil(throws / 2),
 ) {
-  return { throws, obstacles, period, arc, center, motion };
+  return { throws, obstacles, period, arc, center, motion, phaseAt };
 }
 export const levels = [
   stage(4, [], 4, 65, -105),
@@ -63,11 +64,11 @@ export const levels = [
   stage(8, [-165, -90, 0], 3.45, 34, 155, "reverse"),
   stage(9, [-160, -55, 155], 3.35, 34, 0, "pendulum"),
 
-  stage(8, [-105, 5, 170], 3.35, 36, -50, "eclipse"),
+  stage(8, [-105, 5, 170], 3.35, 36, -50, "eclipse", 4),
   stage(9, [-140, -30, 145], 3.15, 34, -85, "wave"),
   stage(9, [-155, -80, 10], 3.25, 32, 155, "burst"),
   stage(9, [-165, -55, 135], 3.05, 32, 5, "pendulum"),
-  stage(9, [-155, -80, 0], 3.15, 32, 150, "eclipse"),
+  stage(9, [-155, -80, 0], 3.15, 32, 150, "eclipse", 5),
 ];
 export const rarities = ["Обычный", "Редкий", "Эпический", "Легендарный"];
 function skin(

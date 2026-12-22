@@ -194,3 +194,68 @@ test("old collections are preserved and skins remain cosmetic", () => {
   expect(skins.length).toBe(18);
   expect(choose(s, 17).stars).toBe(15);
 });
+
+test.each([
+  [21, 4],
+  [25, 5],
+  [21, 3],
+])("stage %i changes at hit %i and resets after loss", (stage, phaseAt) => {
+  const g = new Game();
+  g.start("test");
+  g.stage = stage - 1;
+  g.mode = "clear";
+  while (g.mode === "clear") g.tick();
+  const level = g.level;
+  expect(level.phaseAt).toBe(stage === 21 ? 4 : 5);
+  if (phaseAt !== level.phaseAt)
+    Object.defineProperty(g, "level", {
+      configurable: true,
+      value: { ...level, phaseAt },
+    });
+  function pause() {
+    g.paused = true;
+    const before = JSON.stringify(g);
+    advance(g, 240);
+    expect(JSON.stringify(g)).toBe(before);
+    g.paused = false;
+  }
+  function shoot(collision = false) {
+    for (let i = 0; i < 600; i++) {
+      const gap = Math.min(
+        ...g.pins.map((pin) => distance(pin, 90 - g.angle - g.speed * flight)),
+      );
+      if (collision ? gap < 5 : gap > 22) {
+        g.fire();
+        advance(g, 20);
+        return;
+      }
+      g.tick();
+    }
+    throw Error("No suitable angle");
+  }
+  while (g.hits < phaseAt - 1) {
+    shoot();
+    expect(g.mode).toBe("playing");
+  }
+  expect([g.secondHalf, g.warning]).toEqual([false, false]);
+  pause();
+  shoot();
+  expect([g.hits, g.secondHalf, g.warning]).toEqual([phaseAt, true, true]);
+  advance(g, 160);
+  expect(g.speed).toBeLessThan(0);
+  pause();
+  const score = g.score;
+  shoot(true);
+  advance(g, 60);
+  expect([g.mode, g.score]).toEqual(["result", score]);
+  Reflect.deleteProperty(g, "level");
+  g.start("retry");
+  expect([g.stage, g.phase, g.secondHalf, g.score, g.pins, g.speed]).toEqual([
+    1,
+    0,
+    false,
+    0,
+    [],
+    90,
+  ]);
+});
