@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 const site = "https://prohyd.github.io/knife_game/";
 const tag = "https://mc.yandex.ru/metrika/tag.js?id=115273501";
 
-for (const choice of ["accept", "decline", "blocked"]) {
+for (const choice of ["auto", "decline", "blocked", "timer"]) {
   test("Metrika " + choice, async ({ page, request }) => {
     const external: string[] = [];
     const errors: string[] = [];
@@ -28,18 +28,27 @@ for (const choice of ["accept", "decline", "blocked"]) {
       });
     });
     await page.goto(site);
-    await expect(page.getByText("Играть без статистики")).toBeInViewport();
-    expect(external).toEqual([]);
-    await page
-      .getByText(
-        choice === "decline" ? "Играть без статистики" : "Разрешить статистику",
-      )
-      .click();
     await expect(page.locator("canvas")).toBeVisible();
+    await expect(page.getByText("Клик или пробел")).toBeVisible();
+    await expect(page.getByText("Поможешь улучшить игру?")).toHaveCount(0);
+    const toggle = page.locator(".metrics");
+    await expect(toggle).toBeInViewport();
+    expect(external).toEqual([]);
+    if (choice === "decline") {
+      await toggle.click();
+      await page.reload();
+      await expect(toggle).toContainText("Включить");
+    }
+    if (choice === "timer") {
+      await expect.poll(() => external.length, { timeout: 10000 }).toBe(1);
+    }
     await page.keyboard.press("Space");
     await expect(page.locator(".score b")).toHaveText(/1|3/);
     expect(external).toEqual(choice === "decline" ? [] : [tag]);
-    if (choice === "accept") {
+    if (choice === "auto" || choice === "timer") {
+      await page.waitForFunction(
+        () => Reflect.get(window, "calls")?.length >= 5,
+      );
       const calls = await page.evaluate(() => Reflect.get(window, "calls"));
       expect(calls.slice(0, 5)).toEqual([
         [
@@ -56,6 +65,17 @@ for (const choice of ["accept", "decline", "blocked"]) {
           ],
         ),
       ]);
+      await page.keyboard.press("Escape");
+      await page.getByText("Отключить Яндекс Метрику").click();
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(300);
+      expect(
+        await page.evaluate(() => Reflect.get(window, "calls").at(-1)),
+      ).toEqual([115273501, "destruct"]);
+      await page.reload();
+      await expect(toggle).toContainText("Включить");
+      expect(external).toEqual([tag]);
     }
     expect(errors).toEqual([]);
   });

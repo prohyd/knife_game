@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Game } from "./core";
 import { themes, skins, chapterSize } from "./content";
-import { createTracker, disabled, type Analytics } from "./analytics";
-import { enableMetrika, onGameSite } from "./metrika";
+import { createMetrics, onGameSite } from "./metrika";
 import { attach } from "./session";
 import {
   key,
@@ -25,36 +24,9 @@ function load() {
     return defaults;
   }
 }
-function Start() {
-  const [adapter, setAdapter] = useState<Analytics | null>(
-    onGameSite ? null : disabled,
-  );
-  if (adapter) return <App adapter={adapter} />;
-  return (
-    <main className="consent">
-      <section>
-        <h1>Поможешь улучшить игру?</h1>
-        <p>
-          С твоего разрешения Яндекс Метрика соберёт данные о визите,
-          устройстве, бросках, счёте и времени игры. Так мы узнаем, где игрокам
-          сложно.
-        </p>
-        <p>
-          Выбор действует до перезагрузки страницы. Все режимы доступны и без
-          статистики.
-        </p>
-        <button onClick={() => setAdapter(enableMetrika())}>
-          Разрешить статистику
-        </button>
-        <button onClick={() => setAdapter(disabled)}>
-          Играть без статистики
-        </button>
-      </section>
-    </main>
-  );
-}
-function App({ adapter }: { adapter: Analytics }) {
-  const [game] = useState(() => new Game(createTracker(adapter)));
+function App() {
+  const [metrics] = useState(createMetrics);
+  const [game] = useState(() => new Game(metrics.track));
   const canvas = useRef<HTMLCanvasElement>(null);
   const [save, setSave] = useState(load);
   const profile = useRef(save);
@@ -70,6 +42,14 @@ function App({ adapter }: { adapter: Analytics }) {
   const [touch, setTouch] = useState(matchMedia("(pointer:coarse)").matches);
   const [, update] = useState(0);
   const refresh = () => update((v) => v + 1);
+  function toggleMetrics() {
+    metrics.setEnabled(!metrics.enabled);
+    if (metrics.enabled) {
+      game.event("game_ready");
+      metrics.start();
+    }
+    refresh();
+  }
   function persist(data: Partial<Save>) {
     if (
       data.daily &&
@@ -117,6 +97,11 @@ function App({ adapter }: { adapter: Analytics }) {
       setCollection,
     });
   }, [game]);
+  useEffect(() => {
+    if (!metrics.enabled) return;
+    const timer = window.setTimeout(metrics.start, 6000);
+    return () => window.clearTimeout(timer);
+  }, [metrics]);
   useEffect(() => {
     const timer = setInterval(() => {
       refresh();
@@ -206,6 +191,12 @@ function App({ adapter }: { adapter: Analytics }) {
               </svg>
             </button>
           </div>
+          {onGameSite && game.mode === "ready" && (
+            <button className="metrics" onClick={toggleMetrics}>
+              Яндекс Метрика
+              <span>{metrics.enabled ? "Отключить" : "Включить"}</span>
+            </button>
+          )}
           {game.mode === "ready" ? (
             <button
               className="bank open"
@@ -334,6 +325,11 @@ function App({ adapter }: { adapter: Analytics }) {
           >
             Эффекты · {save.reduced ? "минимум" : "все"}
           </button>
+          {metrics.enabled && (
+            <button className="text" onClick={toggleMetrics}>
+              Отключить Яндекс Метрику
+            </button>
+          )}
           <button
             className="text"
             onClick={() => {
@@ -371,4 +367,4 @@ function App({ adapter }: { adapter: Analytics }) {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<Start />);
+createRoot(document.getElementById("root")!).render(<App />);
